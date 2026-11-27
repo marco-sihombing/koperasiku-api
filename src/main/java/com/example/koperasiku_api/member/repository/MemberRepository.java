@@ -15,25 +15,19 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
 
     boolean existsByMemberNo(String memberNo);
 
-    boolean existsByNikAndIdNot(String nik, Long id);
-
-    Optional<Member> findByNik(String nik);
-
-    Optional<Member> findByMemberNo(String memberNo);
-
     @Query("""
-        SELECT DISTINCT m
-        FROM Member m
-        LEFT JOIN FETCH m.addresses
-        ORDER BY m.id DESC
-    """)
+            SELECT DISTINCT m
+            FROM Member m
+            LEFT JOIN FETCH m.addresses
+            ORDER BY m.id DESC
+            """)
     List<Member> findAllWithAddress();
 
     @Query("""
-        SELECT DISTINCT m
-        FROM Member m
-        LEFT JOIN FETCH m.addresses
-        WHERE m.id = :id
-    """)
+            SELECT DISTINCT m
+            FROM Member m
+            LEFT JOIN FETCH m.addresses
+            WHERE m.id = :id
+            """)
     Optional<Member> findByIdWithAddress(@Param("id") Long id);
 }

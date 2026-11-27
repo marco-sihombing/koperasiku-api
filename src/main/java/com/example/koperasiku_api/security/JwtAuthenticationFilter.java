@@ -26,6 +26,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;
 
+    
     @Override
     protected void doFilterInternal(
             HttpServletRequest request,
@@ -45,37 +46,41 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String username = jwtService.extractUsername(token);
 
-            if (username != null
-                    && SecurityContextHolder.getContext()
-                    .getAuthentication() == null) {
 
-                UserDetails userDetails =
-                        userDetailsService.loadUserByUsername(username);
+            UserDetails userDetails =
+                    userDetailsService.loadUserByUsername(username);
 
-                if (jwtService.isTokenValid(token, userDetails)
-                        && userDetails.isEnabled()) {
 
-                    UsernamePasswordAuthenticationToken authentication =
-                            new UsernamePasswordAuthenticationToken(
-                                    userDetails,
-                                    null,
-                                    userDetails.getAuthorities()
-                            );
+            boolean valid = jwtService.isTokenValid(token, userDetails);
 
-                    authentication.setDetails(
-                            new WebAuthenticationDetailsSource()
-                                    .buildDetails(request)
-                    );
 
-                    SecurityContextHolder.getContext()
-                            .setAuthentication(authentication);
-                }
+            if (valid && userDetails.isEnabled()) {
+
+                UsernamePasswordAuthenticationToken authentication =
+                        new UsernamePasswordAuthenticationToken(
+                                userDetails,
+                                null,
+                                userDetails.getAuthorities()
+                        );
+
+                authentication.setDetails(
+                        new WebAuthenticationDetailsSource()
+                                .buildDetails(request)
+                );
+
+                SecurityContextHolder.getContext()
+                        .setAuthentication(authentication);
+
             }
 
         } catch (JwtException | IllegalArgumentException ex) {
+
+
             SecurityContextHolder.clearContext();
         }
 
+
         filterChain.doFilter(request, response);
     }
+
 }

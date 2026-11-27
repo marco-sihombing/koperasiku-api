@@ -76,17 +76,4 @@ public class Member {
         addresses.remove(address);
         address.setMember(null);
     }
-
-    public MemberAddress getAddress() {
-        return addresses.isEmpty() ? null : addresses.get(0);
-    }
-
-    public void setAddress(MemberAddress address) {
-        if (addresses.isEmpty()) {
-            addAddress(address);
-        } else {
-            addresses.set(0, address);
-            address.setMember(this);
-        }
-    }
 }

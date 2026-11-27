@@ -19,8 +19,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -30,12 +33,14 @@ public class MemberService {
     private final UserRepository userRepository;
 
     private User getCurrentUser() {
+
         Authentication authentication =
                 SecurityContextHolder.getContext().getAuthentication();
 
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || "anonymousUser".equals(authentication.getPrincipal())) {
+
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
                     "Anda belum login"
@@ -71,6 +76,8 @@ public class MemberService {
             );
         }
 
+        validateAddresses(request.addresses());
+
         Member member = new Member();
 
         member.setMemberNo(memberNo);
@@ -78,34 +85,27 @@ public class MemberService {
         member.setFullName(request.fullName().trim());
         member.setBirthPlace(request.birthPlace().trim());
         member.setBirthDate(request.birthDate());
-        member.setGender(request.gender());
+        member.setGender(request.gender().trim().toUpperCase(Locale.ROOT));
         member.setPhone(request.phone().trim());
+
         member.setEmail(
                 request.email() == null || request.email().isBlank()
                         ? null
                         : request.email().trim()
         );
+
         member.setActive(true);
         member.setCreatedBy(employee);
 
-        MemberAddress address = new MemberAddress();
+        for (MemberRequest.MemberAddressRequest addressRequest
+                : request.addresses()) {
 
-        address.setAddressType(
-                request.addressType().toUpperCase(Locale.ROOT)
-        );
-        address.setStreetAddress(request.streetAddress().trim());
-        address.setProvince(request.province().trim());
-        address.setCity(request.city().trim());
-        address.setDistrict(request.district().trim());
-        address.setVillage(request.village().trim());
-        address.setPostalCode(
-                request.postalCode() == null
-                        || request.postalCode().isBlank()
-                        ? null
-                        : request.postalCode().trim()
-        );
+            MemberAddress address = new MemberAddress();
 
-        member.setAddress(address);
+            fillAddress(address, addressRequest);
+
+            member.addAddress(address);
+        }
 
         Member savedMember = memberRepository.save(member);
 
@@ -150,6 +150,7 @@ public class MemberService {
 
         if (!member.getNik().equals(nik)
                 && memberRepository.existsByNik(nik)) {
+
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "NIK sudah digunakan nasabah lain"
@@ -158,49 +159,139 @@ public class MemberService {
 
         if (!member.getMemberNo().equals(memberNo)
                 && memberRepository.existsByMemberNo(memberNo)) {
+
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Nomor anggota sudah digunakan"
             );
         }
 
+        validateAddresses(request.addresses());
+
         member.setMemberNo(memberNo);
         member.setNik(nik);
         member.setFullName(request.fullName().trim());
         member.setBirthPlace(request.birthPlace().trim());
         member.setBirthDate(request.birthDate());
-        member.setGender(request.gender());
+        member.setGender(request.gender().trim().toUpperCase(Locale.ROOT));
         member.setPhone(request.phone().trim());
+
         member.setEmail(
                 request.email() == null || request.email().isBlank()
                         ? null
                         : request.email().trim()
         );
+
         member.setUpdatedAt(LocalDateTime.now());
 
-        MemberAddress address = member.getAddress();
+        updateMemberAddresses(member, request.addresses());
 
-        if (address == null) {
-            address = new MemberAddress();
-            member.setAddress(address);
+        return toResponse(member);
+    }
+
+    private void updateMemberAddresses(
+            Member member,
+            List<MemberRequest.MemberAddressRequest> requestedAddresses
+    ) {
+
+        List<MemberAddress> existingAddresses =
+                new ArrayList<>(member.getAddresses());
+
+        Set<String> requestedTypes = new HashSet<>();
+
+        for (MemberRequest.MemberAddressRequest addressRequest
+                : requestedAddresses) {
+
+            String type = normalizeAddressType(addressRequest.addressType());
+
+            requestedTypes.add(type);
+
+            MemberAddress existingAddress = existingAddresses.stream()
+                    .filter(address -> address.getAddressType().equals(type))
+                    .findFirst()
+                    .orElse(null);
+
+            if (existingAddress != null) {
+
+                fillAddress(existingAddress, addressRequest);
+
+            } else {
+
+                MemberAddress newAddress = new MemberAddress();
+
+                fillAddress(newAddress, addressRequest);
+
+                member.addAddress(newAddress);
+            }
         }
 
+        for (MemberAddress existingAddress : existingAddresses) {
+
+            if (!requestedTypes.contains(existingAddress.getAddressType())) {
+                member.removeAddress(existingAddress);
+            }
+        }
+    }
+
+    private void fillAddress(
+            MemberAddress address,
+            MemberRequest.MemberAddressRequest request
+    ) {
+
         address.setAddressType(
-                request.addressType().toUpperCase(Locale.ROOT)
+                normalizeAddressType(request.addressType())
         );
+
         address.setStreetAddress(request.streetAddress().trim());
         address.setProvince(request.province().trim());
         address.setCity(request.city().trim());
         address.setDistrict(request.district().trim());
         address.setVillage(request.village().trim());
+
         address.setPostalCode(
                 request.postalCode() == null
                         || request.postalCode().isBlank()
                         ? null
                         : request.postalCode().trim()
         );
+    }
 
-        return toResponse(member);
+    private String normalizeAddressType(String addressType) {
+
+        return addressType.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private void validateAddresses(
+            List<MemberRequest.MemberAddressRequest> addresses
+    ) {
+
+        if (addresses == null || addresses.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Minimal satu alamat harus diisi"
+            );
+        }
+
+        Set<String> addressTypes = new HashSet<>();
+
+        for (MemberRequest.MemberAddressRequest address : addresses) {
+
+            String type = normalizeAddressType(address.addressType());
+
+            if (!type.equals("KTP") && !type.equals("DOMISILI")) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Jenis alamat hanya KTP atau DOMISILI"
+                );
+            }
+
+            if (!addressTypes.add(type)) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Jenis alamat " + type + " tidak boleh duplikat"
+                );
+            }
+        }
     }
 
     @Transactional
@@ -218,7 +309,20 @@ public class MemberService {
 
     private MemberResponse toResponse(Member member) {
 
-        MemberAddress address = member.getAddress();
+        List<MemberResponse.AddressResponse> addressResponses =
+                member.getAddresses()
+                        .stream()
+                        .map(address -> new MemberResponse.AddressResponse(
+                                address.getId(),
+                                address.getAddressType(),
+                                address.getStreetAddress(),
+                                address.getProvince(),
+                                address.getCity(),
+                                address.getDistrict(),
+                                address.getVillage(),
+                                address.getPostalCode()
+                        ))
+                        .toList();
 
         return new MemberResponse(
                 member.getId(),
@@ -231,13 +335,7 @@ public class MemberService {
                 member.getPhone(),
                 member.getEmail(),
                 member.getActive(),
-                address != null ? address.getAddressType() : null,
-                address != null ? address.getStreetAddress() : null,
-                address != null ? address.getProvince() : null,
-                address != null ? address.getCity() : null,
-                address != null ? address.getDistrict() : null,
-                address != null ? address.getVillage() : null,
-                address != null ? address.getPostalCode() : null,
+                addressResponses,
                 member.getCreatedBy().getUsername(),
                 member.getCreatedAt()
         );

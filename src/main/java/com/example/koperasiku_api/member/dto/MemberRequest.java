@@ -1,8 +1,11 @@
 
 package com.example.koperasiku_api.member.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+
 import java.time.LocalDate;
+import java.util.List;
 
 public record MemberRequest(
 
@@ -11,8 +14,10 @@ public record MemberRequest(
         String memberNo,
 
         @NotBlank(message = "NIK wajib diisi")
-        @Pattern(regexp = "^[0-9]{16}$",
-                message = "NIK harus terdiri dari 16 digit")
+        @Pattern(
+                regexp = "^[0-9]{16}$",
+                message = "NIK harus terdiri dari 16 digit"
+        )
         String nik,
 
         @NotBlank(message = "Nama lengkap wajib diisi")
@@ -28,8 +33,10 @@ public record MemberRequest(
         LocalDate birthDate,
 
         @NotBlank(message = "Jenis kelamin wajib diisi")
-        @Pattern(regexp = "^[LP]$",
-                message = "Jenis kelamin hanya L atau P")
+        @Pattern(
+                regexp = "^[LP]$",
+                message = "Jenis kelamin hanya L atau P"
+        )
         String gender,
 
         @NotBlank(message = "Nomor telepon wajib diisi")
@@ -40,31 +47,43 @@ public record MemberRequest(
         @Size(max = 150)
         String email,
 
-        @NotBlank(message = "Jenis alamat wajib diisi")
-        @Pattern(regexp = "^(KTP|DOMISILI)$")
-        String addressType,
+        @NotEmpty(message = "Minimal satu alamat harus diisi")
+        @Size(max = 2, message = "Maksimal dua alamat dapat didaftarkan")
+        List<@Valid MemberAddressRequest> addresses
 
-        @NotBlank(message = "Alamat wajib diisi")
-        @Size(max = 500)
-        String streetAddress,
-
-        @NotBlank(message = "Provinsi wajib diisi")
-        @Size(max = 100)
-        String province,
-
-        @NotBlank(message = "Kota atau kabupaten wajib diisi")
-        @Size(max = 100)
-        String city,
-
-        @NotBlank(message = "Kecamatan wajib diisi")
-        @Size(max = 100)
-        String district,
-
-        @NotBlank(message = "Kelurahan atau desa wajib diisi")
-        @Size(max = 100)
-        String village,
-
-        @Size(max = 10)
-        String postalCode
 ) {
+
+    public record MemberAddressRequest(
+
+            @NotBlank(message = "Jenis alamat wajib diisi")
+            @Pattern(
+                    regexp = "^(KTP|DOMISILI)$",
+                    message = "Jenis alamat hanya KTP atau DOMISILI"
+            )
+            String addressType,
+
+            @NotBlank(message = "Alamat wajib diisi")
+            @Size(max = 500)
+            String streetAddress,
+
+            @NotBlank(message = "Provinsi wajib diisi")
+            @Size(max = 100)
+            String province,
+
+            @NotBlank(message = "Kota atau kabupaten wajib diisi")
+            @Size(max = 100)
+            String city,
+
+            @NotBlank(message = "Kecamatan wajib diisi")
+            @Size(max = 100)
+            String district,
+
+            @NotBlank(message = "Kelurahan atau desa wajib diisi")
+            @Size(max = 100)
+            String village,
+
+            @Size(max = 10)
+            String postalCode
+    ) {
+    }
 }
